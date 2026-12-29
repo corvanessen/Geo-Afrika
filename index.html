@@ -68,17 +68,11 @@ function ask(){
     m.mark(id,"ok");if(!right&&pick&&pick!=id)m.mark(pick,"no");
     answers.querySelectorAll("button,input,select").forEach(e=>{e.disabled=true;if(e.dataset.id==id)e.classList.add("ok");else if(e.dataset.id&&e.dataset.id==pick)e.classList.add("no")});
     const next=btn("Volgende",()=>{q.n++;ask()},"c go");
-    feedback.replaceChildren(el("div",{className:"msg "+(right?"ok":"no")},right?`Goed! ${C[id][0]}`:`Fout. Het is ${C[id][0]}.`+(lvl==1&&pick?` Je tikte op ${C[pick][0]}.`:"")),el("p"),next);
+    feedback.replaceChildren(el("div",{className:"msg "+(right?"ok":"no")},right?`Goed! ${C[id][0]}`:`Fout. Het is ${C[id][0]}.`),el("p"),next);
     next.style.width="100%";next.focus();
   }
   app.replaceChildren(el("div",{style:"display:flex;justify-content:space-between;align-items:center"},btn("‹ "+q.name,home),el("span",{"aria-live":"polite"},`Vraag ${q.n+1} / ${q.queue.length}`)),
     el("h2",{},lvl==1?`Waar ligt ${C[id][0]}?`:"Welk land is oranje?"),m.node,answers,feedback);
-  if(lvl==1){
-    const label=el("label",{htmlFor:"map-answer"},"Kies een land uit de lijst (ook te gebruiken met het toetsenbord)");
-    const select=el("select",{id:"map-answer",onchange:e=>{if(e.target.value)answer(e.target.value)}});
-    select.append(el("option",{value:""},"Selecteer een land"),...q.list.map(i=>el("option",{value:i},C[i][0])));
-    answers.append(el("p",{className:"hint"},"Tik op een land om het te kiezen. Sleep de kaart om te verschuiven; gebruik + en − om in en uit te zoomen."),label,select);
-  }
   if(lvl==0){
     let pool=shuffle(ids.filter(i=>i!=id&&C[i][1]==C[id][1])).slice(0,3);
     shuffle([id,...pool]).forEach(i=>{const b=btn(C[i][0],()=>answer(i));b.dataset.id=i;answers.append(b)});
