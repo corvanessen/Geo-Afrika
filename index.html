@@ -107,7 +107,10 @@ function drawMap(list,hi,onPick){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   const add=(tag,attrs,id)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);
     if(C[id]){e.dataset.id=id;(els[id]||=[]).push(e);if(id==hi)e.classList.add("hi")}else e.classList.add("x");svg.append(e);return e};
-  for(const [id,m] of Object.entries(MAP))add("path",{d:m.d},id);
+  // The Western Sahara background shape overlaps Morocco and Mauritania.
+  // Draw non-quiz map shapes first so they cannot cover a highlighted country.
+  for(const [id,m] of Object.entries(MAP))if(!C[id])add("path",{d:m.d},id);
+  for(const [id,m] of Object.entries(MAP))if(C[id])add("path",{d:m.d},id);
   const dots=[];
   for(const id of ids){const m=MAP[id];
     if(m.dot)dots.push(add("circle",{cx:m.dot[0],cy:m.dot[1]},id));
