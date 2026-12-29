@@ -5,7 +5,8 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
 main{max-width:560px;margin:auto;padding:20px;display:flex;flex-direction:column;gap:10px}
 h1,h2{margin:4px 0}h2{font-size:22px}
-button,input{font:inherit;color:inherit;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px}
+button,input,select{font:inherit;color:inherit;min-height:50px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:3px}
 button{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}button:disabled{cursor:default;opacity:1;color:var(--ink)}
 .c{justify-content:center}.on,.go{background:var(--g);color:#fff}.ok,.ok:disabled{background:var(--ok)}.no,.no:disabled{background:var(--no)}
 .row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -22,7 +23,10 @@ const REGIONS=["Noord","West: kust","West: Sahel en Golf","Centraal","Oost","Zui
 const LEVELS=["Meerkeuze","Aanwijzen","Open vraag"];
 const KEY="geo-afrika-v1",app=document.getElementById("app");
 let store={level:0,s:[{},{},{}]};
-try{store=JSON.parse(localStorage.getItem(KEY))||store}catch(e){}
+try{
+  const saved=JSON.parse(localStorage.getItem(KEY));
+  if(saved&&Number.isInteger(saved.level)&&saved.level>=0&&saved.level<LEVELS.length&&Array.isArray(saved.s)&&saved.s.length===LEVELS.length&&saved.s.every(x=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.values(x).every(v=>v&&typeof v==="object"&&Number.isFinite(v.g)&&Number.isFinite(v.f)&&typeof v.last==="boolean")))store=saved;
+}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
 const ids=Object.keys(C),shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const stat=id=>store.s[store.level][id];
@@ -31,11 +35,13 @@ const btn=(text,fn,cls="c")=>el("button",{type:"button",className:cls,onclick:fn
 
 function home(){
   const wrong=ids.filter(i=>stat(i)&&!stat(i).last);
+  const learned=ids.filter(i=>stat(i)&&stat(i).last).length;
   app.replaceChildren(el("h1",{},"Geo Afrika"),el("div",{},"Niveau"),
     el("div",{className:"row"},...LEVELS.map((n,i)=>btn(n,()=>{store.level=i;save();home()},i==store.level?"c on":"c"))),
     el("div",{},"Kies een deel"),
     ...REGIONS.map((n,r)=>{const l=ids.filter(i=>C[i][1]==r),b=btn("",()=>start(n,l),"");
       b.append(el("span",{},n),el("span",{},l.filter(i=>stat(i)&&stat(i).last).length+" / "+l.length));return b}),
+    el("p",{className:"progress"},`${learned} van ${ids.length} landen goed · ${ids.length-learned} nog te oefenen`),
     btn("Heel Afrika",()=>start("Heel Afrika",ids)));
   if(wrong.length)app.append(btn(`Herhaal mijn fouten (${wrong.length})`,()=>start("Mijn fouten",wrong),"c no"));
   app.append(btn("Voortgang wissen",()=>{if(confirm("Alle voortgang wissen?")){store.s=[{},{},{}];save();home()}}));
@@ -50,7 +56,7 @@ function start(name,list){
 function ask(){
   const id=q.queue[q.n];
   if(!id){app.replaceChildren(el("h2",{},q.name+" klaar"),el("p",{},`${q.good} van ${q.queue.length} vragen goed.`),btn("Nog een keer",()=>start(q.name,q.list),"c go"),btn("Terug naar start",home));return}
-  const lvl=store.level,feedback=el("div"),answers=el("div",{style:"display:flex;flex-direction:column;gap:10px"});
+  const lvl=store.level,feedback=el("div",{"aria-live":"polite","aria-atomic":"true"}),answers=el("div",{style:"display:flex;flex-direction:column;gap:10px"});
   const m=drawMap(q.list,lvl==1?null:id,lvl==1?pick=>answer(pick):null);
   let done=false;
   function answer(pick,right){
@@ -60,13 +66,19 @@ function ask(){
     right?(s.g++,q.good++):s.f++;s.last=right;save();
     if(!right&&!q.retried.has(id)){q.retried.add(id);q.queue.push(id)}
     m.mark(id,"ok");if(!right&&pick&&pick!=id)m.mark(pick,"no");
-    answers.querySelectorAll("button,input").forEach(e=>{e.disabled=true;if(e.dataset.id==id)e.classList.add("ok");else if(e.dataset.id&&e.dataset.id==pick)e.classList.add("no")});
+    answers.querySelectorAll("button,input,select").forEach(e=>{e.disabled=true;if(e.dataset.id==id)e.classList.add("ok");else if(e.dataset.id&&e.dataset.id==pick)e.classList.add("no")});
     const next=btn("Volgende",()=>{q.n++;ask()},"c go");
     feedback.replaceChildren(el("div",{className:"msg "+(right?"ok":"no")},right?`Goed! ${C[id][0]}`:`Fout. Het is ${C[id][0]}.`+(lvl==1&&pick?` Je tikte op ${C[pick][0]}.`:"")),el("p"),next);
     next.style.width="100%";next.focus();
   }
-  app.replaceChildren(el("div",{style:"display:flex;justify-content:space-between;align-items:center"},btn("‹ "+q.name,home),el("span",{},`Vraag ${q.n+1} / ${q.queue.length}`)),
+  app.replaceChildren(el("div",{style:"display:flex;justify-content:space-between;align-items:center"},btn("‹ "+q.name,home),el("span",{"aria-live":"polite"},`Vraag ${q.n+1} / ${q.queue.length}`)),
     el("h2",{},lvl==1?`Waar ligt ${C[id][0]}?`:"Welk land is oranje?"),m.node,answers,feedback);
+  if(lvl==1){
+    const label=el("label",{htmlFor:"map-answer"},"Kies een land uit de lijst (ook te gebruiken met het toetsenbord)");
+    const select=el("select",{id:"map-answer",onchange:e=>{if(e.target.value)answer(e.target.value)}});
+    select.append(el("option",{value:""},"Selecteer een land"),...q.list.map(i=>el("option",{value:i},C[i][0])));
+    answers.append(el("p",{className:"hint"},"Tik op een land om het te kiezen. Sleep de kaart om te verschuiven; gebruik + en − om in en uit te zoomen."),label,select);
+  }
   if(lvl==0){
     let pool=shuffle(ids.filter(i=>i!=id&&C[i][1]==C[id][1])).slice(0,3);
     shuffle([id,...pool]).forEach(i=>{const b=btn(C[i][0],()=>answer(i));b.dataset.id=i;answers.append(b)});
@@ -110,7 +122,9 @@ function drawMap(list,hi,onPick){
   svg.onpointerup=()=>{last=null;const id=target&&target.dataset.id;if(moved<10&&id&&onPick)onPick(id)};
   svg.onpointercancel=()=>last=null;
   show();
-  return{node:el("div",{className:"map"},svg,el("div",{className:"zoom"},btn("+",()=>zoom(.7)),btn("−",()=>zoom(1.4)))),
+  const plus=btn("+",()=>zoom(.7)),minus=btn("−",()=>zoom(1.4));
+  plus.setAttribute("aria-label","Inzoomen op de kaart");minus.setAttribute("aria-label","Uitzoomen op de kaart");
+  return{node:el("div",{className:"map"},svg,el("div",{className:"zoom"},plus,minus)),
     mark:(id,c)=>(els[id]||[]).forEach(e=>{e.classList.remove("hi");e.classList.add(c)})};
 }
 home();
